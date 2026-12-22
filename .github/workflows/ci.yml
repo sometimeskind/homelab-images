@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Every image on every pull request, so the required check below always runs, and a change to
+  # the shared action is tried on each.
+  image:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [calendar-sync, etcd-backup, goimapnotify, mail-sync, proton-bridge]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/image
+        with:
+          image: ${{ matrix.image }}
+
+  # The check main's ruleset requires, by this name.
+  tests:
+    name: Tests
+    needs: image
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every image built and passed its test
+        env:
+          RESULT: ${{ needs.image.result }}
+        run: test "$RESULT" = success
