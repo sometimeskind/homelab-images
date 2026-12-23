@@ -5,7 +5,7 @@
 #
 # talosctl follows the cluster's Talos release. The EtcdSnapshot API is stable across a minor,
 # so the two may drift by one release.
-FROM ghcr.io/siderolabs/talosctl:v1.14.9@sha256:e7059c6a91efeaa29613dc45ce1a0fa48573e74c2fecd4dbfb74606d2af289d9 AS talosctl
+FROM ghcr.io/siderolabs/talosctl:v1.15.0@sha256:b11cfd5c80686481e074072dfa07c4588336285be0de42dde7e67f047f857533 AS talosctl
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache age rclone ca-certificates
