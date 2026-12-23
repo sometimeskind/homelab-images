@@ -1,0 +1,55 @@
+name: goimapnotify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - goimapnotify/**
+  # By hand: a push build that never fired can't be re-run, and only a change under the path
+  # fires one.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build, Test & Push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: image
+        uses: ./.github/actions/image
+        with:
+          image: goimapnotify
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  # Signs a statement that this workflow, at this commit, built the pushed digest
+  # (gh attestation verify). A job of its own, so nothing the build runs can reach the signing
+  # token.
+  attest:
+    name: Attest provenance
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      packages: write
+    steps:
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/goimapnotify
+          subject-digest: ${{ needs.build.outputs.digest }}
+          push-to-registry: true

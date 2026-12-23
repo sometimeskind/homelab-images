@@ -1,0 +1,3 @@
+# Renovate (pip_requirements) tracks this pin. The `google` extra pulls
+# aiohttp-oauthlib, which vdirsyncer's google_calendar storage needs.
+vdirsyncer[google]==0.21.0

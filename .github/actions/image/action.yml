@@ -1,0 +1,77 @@
+# Builds <image>/, checks it with <image>/test.sh and, on main, pushes it to ghcr.io. An image
+# that fails its test is never pushed. On a pull request, and on any other branch, it stops
+# after the test.
+name: Build an image
+description: Build one image, test it and, on main, push it to ghcr.io
+
+inputs:
+  image:
+    description: The image's directory, which is also its name on ghcr.io
+    required: true
+  tags:
+    description: Its tags, as docker/metadata-action takes them
+    default: |
+      type=raw,value=latest
+      type=sha,format=short
+  build-args:
+    description: Build arguments, one a line
+    default: ''
+  token:
+    description: A token that may push the package; needed on main only
+    default: ''
+
+outputs:
+  digest:
+    description: The pushed manifest's digest, as the registry has it; empty when nothing was pushed
+    value: ${{ steps.push.outputs.digest }}
+
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    # Writes the org.opencontainers.image.revision label, the commit the image was built from.
+    - id: meta
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+      with:
+        images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
+        tags: ${{ inputs.tags }}
+
+    - name: Build
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.image }}
+        load: true
+        tags: ${{ inputs.image }}:test
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: ${{ inputs.build-args }}
+        cache-from: type=gha,scope=${{ inputs.image }}
+        cache-to: type=gha,mode=max,scope=${{ inputs.image }}
+
+    - name: Test
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: ./"$IMAGE"/test.sh "$IMAGE":test
+
+    - name: Log in to ghcr.io
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.token }}
+
+    # The same build again, from the builder's cache. Its digest is the pushed index's, the one
+    # a deployment pins.
+    - name: Push
+      id: push
+      if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.image }}
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: ${{ inputs.build-args }}
+        cache-from: type=gha,scope=${{ inputs.image }}

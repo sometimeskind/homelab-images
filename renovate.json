@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":disableDependencyDashboard",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "addLabels": [
+    "update:{{updateType}}"
+  ],
+  "packageRules": [
+    {
+      "description": "Every base image is pinned by digest, so an upstream rebuild would otherwise open a PR for each. Digest-only bumps come as one.",
+      "matchUpdateTypes": ["digest"],
+      "groupName": "image digests"
+    },
+    {
+      "description": "A new Proton Bridge may invalidate the running Bridge's sign-in, which then has to be done again by hand. Read the release notes, and merge only when there is time for that: never automatically. Merging here only builds the image; the deployment's own pin is held in the same way.",
+      "matchPackageNames": ["ProtonMail/proton-bridge"],
+      "automerge": false,
+      "groupName": null,
+      "labels": ["manual-review"]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^proton-bridge/Dockerfile$/"],
+      "matchStrings": ["ARG BRIDGE_VERSION=(?<currentValue>[^\\s]+)"],
+      "depNameTemplate": "ProtonMail/proton-bridge",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v?(?<version>.*)$",
+      "versioningTemplate": "semver"
+    }
+  ]
+}
