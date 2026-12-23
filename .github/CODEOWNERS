@@ -1,0 +1,3 @@
+# Changes here need the operator's approval (homelab#2140). Managed in homelab's github/.
+/.github/ @sometimeskind
+/renovate.json @sometimeskind
