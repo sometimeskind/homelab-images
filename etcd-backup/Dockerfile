@@ -8,7 +8,8 @@
 FROM ghcr.io/siderolabs/talosctl:v1.15.0@sha256:b11cfd5c80686481e074072dfa07c4588336285be0de42dde7e67f047f857533 AS talosctl
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-RUN apk add --no-cache age rclone ca-certificates
+# The upgrade takes the fixes Alpine published after the base image was built.
+RUN apk upgrade --no-cache && apk add --no-cache age rclone ca-certificates
 COPY --from=talosctl /talosctl /usr/local/bin/talosctl
 # Nothing is written to the image at runtime.
 USER 1000:1000
