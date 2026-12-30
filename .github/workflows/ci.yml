@@ -37,12 +37,13 @@ jobs:
           RESULT: ${{ needs.image.result }}
         run: test "$RESULT" = success
 
-  # Known, fixable vulnerabilities in the dependency files. A job of its own: read-only token, no
-  # secrets. Threshold: trivy.yaml. Accepted findings: .trivyignore.yaml. The images themselves
-  # are not scanned yet.
+  # Known, fixable vulnerabilities in the dependency files and in the images. A job of its own:
+  # read-only token, no secrets, and its own build of each image, without a cache. Threshold:
+  # trivy.yaml. Accepted findings: .trivyignore.yaml.
   vuln-scan:
     name: Vulnerability scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       TRIVY_VERSION: "0.77.0"
       TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
@@ -59,3 +60,27 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Scan dependency files
         run: trivy fs .
+      # Every image is scanned, also after one with a finding.
+      - name: Build and scan the images
+        if: ${{ !cancelled() }}
+        run: |
+          failed=()
+          for image in calendar-sync etcd-backup goimapnotify mail-sync; do
+            echo "::group::$image"
+            { docker build -t "vuln-scan-$image:local" "$image" &&
+              trivy image "vuln-scan-$image:local"; } || failed+=("$image")
+            echo "::endgroup::"
+          done
+          if (( ${#failed[@]} )); then
+            echo "::error::Build failed or vulnerabilities found: ${failed[*]}"
+            exit 1
+          fi
+      # A warning and never a red check: the packages come from Debian and Proton's release, and a
+      # new Bridge waits for the operator, so a finding here must not hold the other images' pull
+      # requests.
+      - name: Build and scan proton-bridge (warns only)
+        if: ${{ !cancelled() }}
+        run: |
+          { docker build -t vuln-scan-proton-bridge:local proton-bridge &&
+            trivy image vuln-scan-proton-bridge:local; } ||
+            echo "::warning::proton-bridge: build failed or vulnerabilities found, see this step's log"

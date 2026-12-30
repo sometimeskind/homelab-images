@@ -17,7 +17,9 @@ for one setup and may change without notice.
 ## Builds
 
 - **A pull request** (`ci.yml`) builds every image and runs its `test.sh`. `Tests` is the check
-  `main` requires.
+  `main` requires. `Vulnerability scan` builds each image again and fails on a known, fixable
+  HIGH or CRITICAL vulnerability (`trivy.yaml`; accepted ones are in `.trivyignore.yaml`). For
+  `proton-bridge` it only warns.
 - **A merge** that changes `<image>/` runs that image's own workflow, which builds, tests and
   pushes it. A merge that changes no image builds none, so a change to
   `.github/actions/image/` reaches an image with its next change, or by hand:
