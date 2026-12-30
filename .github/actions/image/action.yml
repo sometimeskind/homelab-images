@@ -37,6 +37,8 @@ runs:
         images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
         tags: ${{ inputs.tags }}
 
+    # No cache from earlier runs: an old layer would keep old Alpine and Debian packages, while the
+    # vulnerability scan (ci.yml), which builds from scratch, is green on newer ones.
     - name: Build
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
@@ -45,8 +47,6 @@ runs:
         tags: ${{ inputs.image }}:test
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ inputs.build-args }}
-        cache-from: type=gha,scope=${{ inputs.image }}
-        cache-to: type=gha,mode=max,scope=${{ inputs.image }}
 
     - name: Test
       shell: bash
@@ -62,8 +62,8 @@ runs:
         username: ${{ github.actor }}
         password: ${{ inputs.token }}
 
-    # The same build again, from the builder's cache. Its digest is the pushed index's, the one
-    # a deployment pins.
+    # The same build again, from this job's own builder, so what is pushed is what was tested. Its
+    # digest is the pushed index's, the one a deployment pins.
     - name: Push
       id: push
       if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -74,4 +74,3 @@ runs:
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ inputs.build-args }}
-        cache-from: type=gha,scope=${{ inputs.image }}
